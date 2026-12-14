@@ -16,7 +16,26 @@ USER="$(id -u)"
 # Create directories to be used by Plone
 mkdir -p /data/filestorage /data/blobstorage /data/cache /data/log $CLIENT_HOME
 if [ "$USER" = '0' ]; then
-  find /data -not -user plone -exec chown plone:plone {} \+
+  PLONE_UID="$(id -u plone)"
+
+  # These directories are either created by this script (and therefore owned
+  # by root) or may be mounted separately. Fixing them non-recursively is
+  # cheap and keeps them from triggering a full /data walk on every start.
+  for d in /data/filestorage /data/blobstorage /data/cache /data/log /data/logs /data/blobcache "$CLIENT_HOME"; do
+    [ -e "$d" ] || continue
+    chown plone:plone "$d"
+  done
+
+  # /data can contain a very large number of blobs. Only walk it when /data
+  # itself is still not owned by plone, or when an operator explicitly
+  # requests a full ownership fix with FORCE_CHOWN=1.
+  if [ "${FORCE_CHOWN:-0}" = "1" ] || [ "$(stat -c '%u' /data)" != "$PLONE_UID" ]; then
+    echo "Fixing ownership of /data (one-off; set FORCE_CHOWN=1 to force)"
+    find /data -not -user plone -exec chown plone:plone {} \+
+  else
+    echo "Ownership of /data is correct; skipping find/chown"
+  fi
+
   sudo="gosu plone"
 else
   sudo=""

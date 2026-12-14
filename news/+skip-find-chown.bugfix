@@ -1,0 +1,1 @@
+Only run the recursive ownership fix on ``/data`` when ``/data`` itself is not owned by ``plone``, or when ``FORCE_CHOWN=1`` is set. The directories created by the entrypoint are fixed non-recursively. This avoids a slow full traversal of large blob storages on every container start.
